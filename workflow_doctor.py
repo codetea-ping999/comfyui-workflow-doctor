@@ -82,6 +82,9 @@ def is_link(value: Any) -> bool:
     return (isinstance(value, list) and len(value) == 2
             and isinstance(value[0], str) and type(value[1]) is int)
 
+class HeaderScanLimitError(ValueError):
+    """Declared header fits the file but exceeds the local scan budget."""
+
 def safetensors_meta(path: Path) -> dict:
     """Inspect bounded metadata and data offsets; never deserialize tensors or pickle."""
     with path.open("rb") as stream:
@@ -90,8 +93,10 @@ def safetensors_meta(path: Path) -> dict:
             raise ValueError("truncated safetensors header")
         length, = struct.unpack("<Q", prefix)
         size = path.stat().st_size
-        if not 2 <= length <= MAX_HEADER or 8 + length > size:
-            raise ValueError("invalid or oversized safetensors header")
+        if length < 2 or 8 + length > size:
+            raise ValueError("invalid or truncated safetensors header")
+        if length > MAX_HEADER:
+            raise HeaderScanLimitError("header exceeds local scan limit")
         raw = stream.read(length)
         if len(raw) != length or not raw.startswith(b"{"):
             raise ValueError("invalid safetensors header")
@@ -264,11 +269,16 @@ def run(workflow: Any, root: Path, info: dict | None = None,
                     if path not in meta_cache:
                         try:
                             meta_cache[path] = safetensors_meta(path)
+                        except HeaderScanLimitError:
+                            meta_cache[path] = {}
+                            add("WARN", "SAFETENSORS_HEADER_UNCHECKED", node, field,
+                                "Declared header fits the file but exceeds the local scan limit; contents are unverified.",
+                                "Verify the model through trusted metadata or checksum before running.")
                         except (ValueError, OSError, UnicodeError, RecursionError):
                             meta_cache[path] = {}
                             add("ERROR", "SAFETENSORS_INVALID", node, field,
-                                "Header or tensor ranges are invalid, incomplete, or exceed the scan limit.",
-                                "Verify the download and trusted checksum; large headers need manual review.")
+                                "Header or tensor ranges are invalid, incomplete, or inaccessible.",
+                                "Verify the download and trusted checksum.")
                 elif path.suffix.lower() in (".ckpt", ".pt", ".pth", ".pkl", ".bin"):
                     add("WARN", "UNSAFE_SERIALIZATION_UNCHECKED", node, field,
                         "Legacy model format was not opened.",

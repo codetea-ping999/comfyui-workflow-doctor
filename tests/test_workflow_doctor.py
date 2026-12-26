@@ -5,6 +5,7 @@ import os
 import struct
 import tempfile
 import unittest
+from unittest.mock import MagicMock, patch
 from pathlib import Path
 
 import workflow_doctor as wd
@@ -103,9 +104,35 @@ class DoctorTests(unittest.TestCase):
     def test_bad_tensor(self):
         tensor(self.root/"models/loras/good.safetensors","sdxl",True)
         self.assertIn("SAFETENSORS_INVALID",self.codes())
-    def test_oversized_header(self):
+    def test_truncated_oversized_header_remains_invalid(self):
         (self.root/"models/loras/good.safetensors").write_bytes(struct.pack("<Q", wd.MAX_HEADER+1))
         self.assertIn("SAFETENSORS_INVALID",self.codes())
+    def test_header_over_scan_limit_is_unverified_not_invalid(self):
+        path=self.root/"models/loras/good.safetensors"
+        header=json.dumps({"__metadata__": {"modelspec.architecture": "stable-diffusion-xl-v1/lora",
+                                             "synthetic.padding": "x"*512},
+                           "sample": {"dtype":"U8","shape":[1],"data_offsets":[0,1]}}).encode()
+        path.write_bytes(struct.pack("<Q",len(header))+header+b"x")
+        # Exercise the same branch without allocating a real 16 MiB header.
+        with patch.object(wd,"MAX_HEADER",256):
+            report=self.run_report(available_gib=8,required_gib=7)
+        self.assertEqual(report["errors"],0)
+        self.assertEqual(report["warnings"],2)
+        findings={x["code"]: x for x in report["findings"]}
+        self.assertEqual(findings["SAFETENSORS_HEADER_UNCHECKED"]["severity"],"WARN")
+        self.assertIn("LORA_COMPATIBILITY_UNKNOWN",findings)
+        self.assertNotIn("LORA_FAMILY_MATCH",findings)
+        self.assertNotIn("SAFETENSORS_INVALID",findings)
+    def test_header_scan_limit_does_not_read_header(self):
+        path=MagicMock()
+        stream=MagicMock()
+        path.open.return_value.__enter__.return_value=stream
+        stream.read.return_value=struct.pack("<Q",257)
+        path.stat.return_value.st_size=8+257+1
+        with patch.object(wd,"MAX_HEADER",256):
+            with self.assertRaises(wd.HeaderScanLimitError):
+                wd.safetensors_meta(path)
+        stream.read.assert_called_once_with(8)
     def test_pickle_not_read(self):
         path=self.root/"models/checkpoints/unsafe.ckpt"; path.write_bytes(b"not unpickled")
         self.wf["1"]["inputs"]["ckpt_name"]="unsafe.ckpt"
