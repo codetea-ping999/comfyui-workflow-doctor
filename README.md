@@ -54,7 +54,7 @@ Exit codes: `0` no detected errors (warnings may remain), `1` detected blockers,
 
 - API-format JSON only, including a `{"prompt": ...}` envelope. This is a **standalone CLI**, not a ComfyUI custom node or automatic queue gate yet.
 - Standard loader classes are explicitly enumerated. Dynamic/custom loaders, node plugins' Python dependencies, extra model path configuration, tensor shapes, model hashes and GPU runtime support are not fully validated. External symlink targets are not opened. A stale object_info snapshot may disagree with current ComfyUI.
-- No model deserialization, installs, API submissions, or automatic fixes. Model names in workflows do not prove model identity. Safetensors header scan is bounded at 16 MiB; a larger valid header may need manual review.
+- No model deserialization, installs, API submissions, or automatic fixes. Model names in workflows do not prove model identity. Safetensors header scan is bounded at 16 MiB; a declared larger header that fits the file is warned as unverified (not certified valid), while a truncated header is an error. Large headers need manual review.
 - Existing tools such as ComfyUI's official validation and template requirement view overlap with basic checks. The intended niche is offline file / metadata checks, explicit LoRA family evidence, memory-budget advice, and reproducible negative cases.
 - Independent from and not endorsed by Comfy-Org. No model weights or personal workflows are included.
 
