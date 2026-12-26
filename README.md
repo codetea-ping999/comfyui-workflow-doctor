@@ -1,5 +1,7 @@
 # ComfyUI Workflow Doctor 🩺
 
+![ComfyUI Workflow Doctor: offline, read-only workflow preflight. The synthetic demo detects two errors and two warnings.](docs/assets/hero.svg)
+
 **Catch local creative-workflow problems before spending GPU time.**
 
 A small, offline, read-only Python preflight for ComfyUI API-format workflow exports. No PyTorch, no GPU, no custom-node imports, no generation, no network calls. No third-party dependencies.

@@ -1,5 +1,7 @@
 # ComfyUI Workflow Doctor
 
+![ComfyUI Workflow Doctor：GPU不要・読み取り専用の生成前診断。合成デモではエラー2件と警告2件を検出。](docs/assets/hero.svg)
+
 **生成前に失敗を発見して、GPU時間を節約するオフライン診断。**
 
 Python 3.10以降のみ。PyTorch、追加ライブラリ、GPU、生成処理、ネット接続は不要です。ComfyUIの実行用API形式JSONを読み取り専用で検査します。
