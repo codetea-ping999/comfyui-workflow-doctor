@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.venv/
+test-*.txt
+object_info.json
+workflow_api.json
